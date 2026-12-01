@@ -1,12 +1,28 @@
 import gzip
 import struct
 import unittest
+from types import SimpleNamespace
 
 from steam.gateway import MAX_MULTI_BYTES, MAX_MULTI_MESSAGES, unpack_multi, unpack_multi_frames
 from steam.protobufs.base import CMsgMulti
+from steam.state import ConnectionState
 
 
 class MultiBounds(unittest.TestCase):
+    def test_nested_dispatch_cannot_bypass_limits(self):
+        state = object.__new__(ConnectionState)
+        calls = []
+        msg = CMsgMulti(message_body=struct.pack("<I", 4) + b"abcd")
+
+        def receive(frame):
+            calls.append(frame)
+            ConnectionState.handle_multi(state, msg)
+
+        state.ws = SimpleNamespace(receive=receive)
+        ConnectionState.handle_multi(state, msg)
+        self.assertEqual(calls, [b"abcd"])
+        self.assertFalse(state._handling_multi)
+
     def test_valid_gzip_and_exact_bound(self):
         data = b"A" * MAX_MULTI_BYTES
         self.assertEqual(unpack_multi(CMsgMulti(size_unzipped=len(data), message_body=gzip.compress(data))), data)
