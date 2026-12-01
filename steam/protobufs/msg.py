@@ -154,7 +154,7 @@ class Message(MessageMessageBase, NotProtobufWrapped):
         try:
             new_class: type[Self] = PROTOBUFS[msg]  # type: ignore
         except KeyError:
-            log.debug("Received an unknown %r (%s)", EMsg(msg), data)
+            log.debug("Received unknown message type %s", msg)
             return self
 
         self.header.parse(data)

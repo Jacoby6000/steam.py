@@ -88,7 +88,6 @@ class HTTPClient:
         **kwargs: Any,
     ) -> Any:  # adapted from d.py
         kwargs["headers"] = {"User-Agent": self.user_agent, **kwargs.get("headers", {})}
-        payload = kwargs.get("data")
 
         url = url if isinstance(url, URL_) else URL_(url)
 
@@ -108,14 +107,14 @@ class HTTPClient:
             async with self._session.request(
                 method, url, **kwargs, proxy=self.proxy, proxy_auth=self.proxy_auth, ssl=self.ssl
             ) as r:  # noqa: F811
-                log.debug("%s %s with PAYLOAD: %s has returned %d", method, r.url, payload, r.status)
+                # URLs, payloads and response bodies may contain bearer credentials.
+                log.debug("%s request returned HTTP %d", method, r.status)
 
                 # even errors have text involved in them so this is safe to call
                 data = await json_or_text(r)
 
                 # the request was successful so just return the text/json
                 if 200 <= r.status < 300:
-                    log.debug("%s %s has received %s", method, r.url, data)
                     return data
 
                 # we are being rate limited
