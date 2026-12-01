@@ -181,7 +181,7 @@ def unpack_multi(msg: CMsgMulti) -> bytes | None:
     decompressed = decompress(data[position:], wbits=-MAX_WBITS)
 
     if len(decompressed) != msg.size_unzipped:
-        return log.info("Unzipped size mismatch for multi payload %r, discarding", msg)
+        return log.info("Unzipped size mismatch for multi payload, discarding")
 
     return decompressed
 
@@ -709,12 +709,12 @@ class SteamWebSocket:
             if message.type is aiohttp.WSMsgType.BINARY:
                 return self.receive(message.data)
             if message.type is aiohttp.WSMsgType.ERROR:
-                log.debug("Received %r", message)
+                log.debug("Received websocket error")
                 raise message.data
             if message.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING):
-                log.debug("Received %r", message)
+                log.debug("Received websocket closure")
                 raise WebSocketClosure
-            log.debug("Dropped unexpected message type: %r", message)
+            log.debug("Dropped unexpected websocket message type: %s", message.type)
         except WebSocketClosure:
             await self._state.handle_close()
 
@@ -726,12 +726,10 @@ class SteamWebSocket:
                 if IS_PROTO(emsg_value)
                 else Message().parse(message[4:], emsg_value)
             )
-        except Exception as exc:
-            return log.error(
-                "Failed to deserialize message: %r, %r", EMsg(CLEAR_PROTO_BIT(emsg_value)), message, exc_info=exc
-            )
+        except Exception:
+            return log.error("Failed to deserialize inbound gateway message")
 
-        log.debug("Socket has received %r from the websocket.", msg)
+        log.debug("Socket received message type %s", type(msg).__name__)
 
         if hasattr(self, "_keep_alive"):
             self._keep_alive.tick()
@@ -739,7 +737,7 @@ class SteamWebSocket:
         try:
             event_parser = self._state.parsers[msg.MSG]
         except (KeyError, TypeError):
-            log.debug("Ignoring %r, no event handler", msg)
+            log.debug("Ignoring message type %s, no event handler", type(msg).__name__)
         else:
             try:
                 result = event_parser(self._state, msg)
