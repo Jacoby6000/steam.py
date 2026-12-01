@@ -2997,10 +2997,17 @@ class ConnectionState:
 
     @parser
     def handle_multi(self, msg: base.CMsgMulti) -> None:
-        frames = unpack_multi_frames(msg)
-        if frames is not None:
-            for frame in frames:
-                self.ws.receive(frame)
+        # Reject nested bundles so recursive dispatch cannot bypass the limits.
+        if getattr(self, "_handling_multi", False):
+            return
+        self._handling_multi = True
+        try:
+            frames = unpack_multi_frames(msg)
+            if frames is not None:
+                for frame in frames:
+                    self.ws.receive(frame)
+        finally:
+            self._handling_multi = False
 
     @parser
     async def handle_logoff(self, msg: login.CMsgClientLoggedOff) -> Never:
