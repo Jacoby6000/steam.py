@@ -30,9 +30,9 @@ generate-setup-file = false
 
 [tool.poetry.dependencies]
 python = "^3.11"
-aiohttp = ">=3.8,<3.14"
+aiohttp = ">=3.14.5,<4"
 beautifulsoup4 = "^4.10"
-cryptography = ">=41,<43"
+cryptography = ">=50"
 betterproto = "2.0.0b6"
 typing-extensions = "^4.10.0"
 vdf = "^3.4"
