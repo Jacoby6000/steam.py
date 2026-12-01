@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any, Final, Literal, TypeGuard, cast, overload
 from zipfile import BadZipFile, ZipFile
 from zlib import crc32
 
-from aiohttp.streams import AsyncStreamReaderMixin
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from multidict import MultiDict
 
@@ -45,7 +44,7 @@ from .types.id import AppID, DepotID, ManifestID
 from .utils import DateTime, cached_slot_property
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
+    from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Generator, Mapping, Sequence
     from datetime import datetime
 
     from _typeshed import StrPath
@@ -117,11 +116,33 @@ def unzip(data: bytes, /) -> bytes:
 
 
 @dataclass(slots=True)
-class ManifestPathIO(AsyncStreamReaderMixin):
+class ManifestPathIO:
     _path: ManifestPath
     _key: bytes
     _chunk_idx: int = 0
     _buffer: bytearray = field(default_factory=bytearray)
+
+    def __aiter__(self) -> AsyncIterator[bytes]:
+        return self._iterate(self.readline)
+
+    async def _iterate(self, read: Callable[[], Awaitable[bytes]]) -> AsyncIterator[bytes]:
+        while data := await read():
+            yield data
+
+    def iter_chunked(self, n: int) -> AsyncIterator[bytes]:
+        if n <= 0:
+            raise ValueError("Chunk size must be positive")
+        return self._iterate(lambda: self.read(n))
+
+    def iter_any(self) -> AsyncIterator[bytes]:
+        return self._iterate(self.readany)
+
+    async def iter_chunks(self) -> AsyncIterator[tuple[bytes, bool]]:
+        while True:
+            data, end = await self.readchunk()
+            if not data:
+                return
+            yield data, end
 
     async def __aenter__(self) -> Self:
         return self
@@ -161,19 +182,21 @@ class ManifestPathIO(AsyncStreamReaderMixin):
         return found
 
     async def read1(self, n: int = -1, /) -> bytes:
-        if len(self._buffer) < n or n == -1:
+        if (len(self._buffer) < n or n == -1) and self._chunk_idx < len(self._path.chunks):
             await self._get(self._path.chunks[self._chunk_idx])
 
-        found = bytes(self._buffer[:n])
-        self._buffer = self._buffer[n:]
+        end = len(self._buffer) if n == -1 else n
+        found = bytes(self._buffer[:end])
+        self._buffer = self._buffer[end:]
         return found
 
     async def readuntil(self, separator: bytes = b"\n", /) -> bytes:
         while (idx := self._buffer.find(separator)) == -1 and self._chunk_idx != len(self._path.chunks):
             await self._get(self._path.chunks[self._chunk_idx])
 
-        found = bytes(self._buffer[: idx + len(separator)])
-        self._buffer = self._buffer[idx + len(separator) :]
+        end = idx + len(separator) if idx >= 0 else len(self._buffer)
+        found = bytes(self._buffer[:end])
+        self._buffer = self._buffer[end:]
         return found
 
     async def readline(self) -> bytes:
