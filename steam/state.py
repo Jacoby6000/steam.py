@@ -31,7 +31,7 @@ from .comment import Comment
 from .enums import *
 from .errors import *
 from .friend import Friend
-from .gateway import CMServer, ConnectionClosed, Msgs, ProtoMsgs, SteamWebSocket, unpack_multi
+from .gateway import CMServer, ConnectionClosed, Msgs, ProtoMsgs, SteamWebSocket, unpack_multi_frames
 from .group import Group, GroupMember
 from .guard import *
 from .id import _ID64_TO_ID32, ID, parse_id64
@@ -2997,12 +2997,10 @@ class ConnectionState:
 
     @parser
     def handle_multi(self, msg: base.CMsgMulti) -> None:
-        data: bytearray = unpack_multi(msg) if msg.size_unzipped else msg.message_body  # type: ignore
-
-        while data:
-            size = READ_U32(data)
-            self.ws.receive(data[4 : 4 + size])
-            data = data[4 + size :]
+        frames = unpack_multi_frames(msg)
+        if frames is not None:
+            for frame in frames:
+                self.ws.receive(frame)
 
     @parser
     async def handle_logoff(self, msg: login.CMsgClientLoggedOff) -> Never:

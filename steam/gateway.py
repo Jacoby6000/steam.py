@@ -21,12 +21,11 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
-from gzip import FCOMMENT, FEXTRA, FHCRC, FNAME
 from ipaddress import IPv4Address
 from operator import attrgetter
 from types import CoroutineType
 from typing import TYPE_CHECKING, Any, Final, Generic, Self, TypeAlias, overload
-from zlib import MAX_WBITS, decompress
+from zlib import MAX_WBITS
 
 import aiohttp
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -158,32 +157,41 @@ async def fetch_cm_list(state: ConnectionState, cell_id: int = 0) -> AsyncGenera
         yield cm
 
 
+MAX_MULTI_BYTES: Final = 8 * 1024 * 1024
+MAX_MULTI_MESSAGES: Final = 1024
+
+
 def unpack_multi(msg: CMsgMulti) -> bytes | None:
-    data = msg.message_body
-    if data[:2] != b"\037\213":
-        return log.info("Received a file that's not GZipped")
+    from zlib import decompressobj, error
 
-    position = 10
+    if not 0 < msg.size_unzipped <= MAX_MULTI_BYTES or len(msg.message_body) > MAX_MULTI_BYTES:
+        return None
+    try:
+        decoder = decompressobj(MAX_WBITS | 16)
+        data = decoder.decompress(msg.message_body, msg.size_unzipped + 1)
+    except error:
+        return None
+    if len(data) != msg.size_unzipped or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+        return None
+    return data
 
-    if flag := data[3]:  # this isn't ever hit, might as well save a few nanos
-        if flag & FEXTRA:
-            extra_len = int.from_bytes(data[position : position + 2], "little")
-            position += 2 + extra_len
-        if flag & FNAME:
-            while data[position:]:
-                position += 1
-        if flag & FCOMMENT:
-            while data[position:]:
-                position += 1
-        if flag & FHCRC:
-            position += 2
 
-    decompressed = decompress(data[position:], wbits=-MAX_WBITS)
-
-    if len(decompressed) != msg.size_unzipped:
-        return log.info("Unzipped size mismatch for multi payload, discarding")
-
-    return decompressed
+def unpack_multi_frames(msg: CMsgMulti) -> tuple[bytes, ...] | None:
+    data = unpack_multi(msg) if msg.size_unzipped else msg.message_body
+    if data is None or len(data) > MAX_MULTI_BYTES:
+        return None
+    frames = []
+    position = 0
+    while position < len(data):
+        if len(frames) >= MAX_MULTI_MESSAGES or len(data) - position < 4:
+            return None
+        size = READ_U32(data[position : position + 4])
+        position += 4
+        if size < 4 or size > len(data) - position:
+            return None
+        frames.append(data[position : position + size])
+        position += size
+    return tuple(frames)
 
 
 class ConnectionClosed(Exception):
