@@ -16,7 +16,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
-include = ["LICENSE", "steam/__metadata__.py", "steam/py.typed"]
+include = ["LICENSE", { path = "steam/__metadata__.py", format = ["sdist", "wheel"] }, "steam/py.typed"]
 packages = [{ include = "steam" }]
 
 [tool.poetry.build]
