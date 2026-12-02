@@ -21,7 +21,7 @@ any relevant links to further reading (if applicable).
 
 Submitting a pull request is fairly simple. It is best to keep commits focused on one aspect of the library. It would
 be better if the style is consistent with that found in the project. This project follows the black code style but with
-a column limit of 120 and uses isort to sort imports. But don't worry too much about meeting this, pre-commit will fix
+a column limit of 120 and uses Ruff to sort imports. But don't worry too much about meeting this, pre-commit will fix
 anything before it is merged.
 
 ### Git Commit Guidelines

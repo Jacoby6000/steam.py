@@ -5,9 +5,7 @@ from typing import Any, get_type_hints
 
 from sphinx.environment import BuildEnvironment
 
-ROOT = Path(__file__)
-while ROOT.name != "steam.py":
-    ROOT = ROOT.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def is_async_iterable(object: Any) -> bool:

@@ -10,10 +10,11 @@ from __future__ import annotations
 import builtins
 import importlib.util
 import struct
+from asyncio import TaskGroup as TaskGroup, timeout as timeout
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from functools import partial
 from io import BytesIO, StringIO
 from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, TypeAlias, TypeVar, cast, final
@@ -21,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, TypeAlias, Type
 from multidict import MultiDict
 from yarl import URL as _URL
 
-from .types.vdf import BinaryVDFDict, VDFDict
+from .types.vdf import BinaryVDFDict, VDFDict  # noqa: TC001 - re-exported for consumers
 
 if TYPE_CHECKING:
     from typing_extensions import Buffer
@@ -61,7 +62,7 @@ else:
         return __decoder(__func(obj))
 
 
-JSON_LOADS: Final = cast(Callable[[str | bytes], Any], json_loads)
+JSON_LOADS: Final = cast("Callable[[str | bytes], Any]", json_loads)
 JSON_DUMPS: Final = json_dumps
 
 
@@ -109,33 +110,27 @@ else:
     vdf_loads = orvdf.loads  # type: ignore
     vdf_binary_loads = orvdf.binary_loads  # type: ignore
 
-VDF_LOADS: Final = cast(Callable[[str], VDFDict], vdf_loads)
-VDF_BINARY_LOADS: Final = cast(Callable[[bytes], BinaryVDFDict], vdf_binary_loads)
+VDF_LOADS: Final = cast("Callable[[str], VDFDict]", vdf_loads)
+VDF_BINARY_LOADS: Final = cast("Callable[[bytes], BinaryVDFDict]", vdf_binary_loads)
 
 HTML_PARSER: Final = "lxml-xml" if importlib.util.find_spec("lxml") else "html.parser"
 
-try:
-    from asyncio import TaskGroup as TaskGroup, timeout as timeout  # type: ignore
-except ImportError:
-    from taskgroup import TaskGroup as TaskGroup, timeout as timeout  # type: ignore
-
-
-UNIX_EPOCH: Final = datetime(1970, 1, 1, tzinfo=timezone.utc)
-STEAM_EPOCH: Final = datetime(2003, 1, 1, tzinfo=timezone.utc)
+UNIX_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+STEAM_EPOCH: Final = datetime(2003, 1, 1, tzinfo=UTC)
 
 
 def READ_U32(
-    s: Buffer, unpacker: Callable[[Buffer], tuple[int]] = cast(Any, struct.Struct("<I").unpack_from), /
+    s: Buffer, unpacker: Callable[[Buffer], tuple[int]] = cast("Any", struct.Struct("<I").unpack_from), /
 ) -> int:
     (u32,) = unpacker(s)
     return u32
 
 
-WRITE_U32: Final = cast(Callable[[int], bytes], struct.Struct("<I").pack)
+WRITE_U32: Final = cast("Callable[[int], bytes]", struct.Struct("<I").pack)
 
 _PROTOBUF_MASK: Final = 0x80000000
 # inlined as these are some of the most called functions in the library
-IS_PROTO: Final = cast(Callable[[int], bool], _PROTOBUF_MASK.__and__)  # this is boolean like for a bit of extra speed
+IS_PROTO: Final = cast("Callable[[int], bool]", _PROTOBUF_MASK.__and__)  # this is boolean like for a bit of extra speed
 SET_PROTO_BIT: Final = _PROTOBUF_MASK.__or__
 CLEAR_PROTO_BIT: Final = (~_PROTOBUF_MASK).__and__
 

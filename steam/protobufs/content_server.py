@@ -4,6 +4,7 @@
 # Last updated 21/12/2022
 
 from dataclasses import dataclass
+from io import BytesIO
 
 import betterproto
 
@@ -34,6 +35,11 @@ class ServerInfo(betterproto.Message):
     https_support: str = betterproto.string_field(12)
     allowed_app_ids: list[int] = betterproto.uint32_field(13)
     preferred_server: bool = betterproto.bool_field(14)
+
+    def parse(self, data: bytes) -> "ServerInfo":
+        # The wire field "load" shadows betterproto.Message.load().
+        with BytesIO(data) as stream:
+            return betterproto.Message.load(self, stream)
 
 
 class GetServersForSteamPipeResponse(UnifiedMessage, um_name="ContentServerDirectory.GetServersForSteamPipe"):

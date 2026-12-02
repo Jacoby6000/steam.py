@@ -46,9 +46,9 @@ from .utils import DateTime, cached_slot_property
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Generator, Mapping, Sequence
     from datetime import datetime
+    from typing import Never, Self
 
     from _typeshed import StrPath
-    from typing_extensions import Never, Self
     from yarl import URL as URL_
 
     from .protobufs import app_info
@@ -151,62 +151,48 @@ class ManifestPathIO:
         self._buffer.clear()
         self._chunk_idx = len(self._path.chunks)
 
-    async def _get(self, chunk: PayloadFileMappingChunkData) -> None:
+    async def _fetch_chunk(self, chunk: PayloadFileMappingChunkData) -> bytes:
         data = await self._path._manifest.server.get(f"depot/{self._path._manifest.depot_id}/chunk/{chunk.sha.hex()}")
+        return unzip(utils.symmetric_decrypt(data, self._key))
+
+    async def _read_next_chunk(self) -> bool:
+        if self._chunk_idx >= len(self._path.chunks):
+            return False
+        self._buffer += await self._fetch_chunk(self._path.chunks[self._chunk_idx])
         self._chunk_idx += 1
-        self._buffer += unzip(utils.symmetric_decrypt(data, self._key))
+        return True
 
     async def read(self, n: int = -1, /) -> bytes:
         if n == -1:
             async with self:
                 self._buffer += b"".join(
-                    unzip(utils.symmetric_decrypt(data, self._key))
-                    for data in await asyncio.gather(
-                        *(
-                            self._path._manifest.server.get(
-                                f"depot/{self._path._manifest.depot_id}/chunk/{chunk.sha.hex()}"
-                            )
-                            for chunk in self._path.chunks[self._chunk_idx :]
-                        )
-                    )
+                    await asyncio.gather(*(self._fetch_chunk(chunk) for chunk in self._path.chunks[self._chunk_idx :]))
                 )
-                return bytes(self._buffer)
+                return self.read_nowait()
 
-        for chunk in self._path.chunks[self._chunk_idx :]:
-            if len(self._buffer) >= n:
-                break
-            await self._get(chunk)
+        while len(self._buffer) < n and await self._read_next_chunk():
+            pass
 
-        found = bytes(self._buffer[:n])
-        self._buffer = self._buffer[n:]
-        return found
+        return self.read_nowait(n)
 
     async def read1(self, n: int = -1, /) -> bytes:
-        if (len(self._buffer) < n or n == -1) and self._chunk_idx < len(self._path.chunks):
-            await self._get(self._path.chunks[self._chunk_idx])
+        if n == -1 or len(self._buffer) < n:
+            await self._read_next_chunk()
 
-        end = len(self._buffer) if n == -1 else n
-        found = bytes(self._buffer[:end])
-        self._buffer = self._buffer[end:]
-        return found
+        return self.read_nowait(n)
 
     async def readuntil(self, separator: bytes = b"\n", /) -> bytes:
-        while (idx := self._buffer.find(separator)) == -1 and self._chunk_idx != len(self._path.chunks):
-            await self._get(self._path.chunks[self._chunk_idx])
+        while (idx := self._buffer.find(separator)) == -1 and await self._read_next_chunk():
+            pass
 
-        end = idx + len(separator) if idx >= 0 else len(self._buffer)
-        found = bytes(self._buffer[:end])
-        self._buffer = self._buffer[end:]
-        return found
+        return self.read_nowait(idx + len(separator) if idx >= 0 else -1)
 
     async def readline(self) -> bytes:
         return await self.readuntil()
 
     async def readany(self) -> bytes:
         if self._buffer:
-            data = bytes(self._buffer)
-            self._buffer.clear()
-            return data
+            return self.read_nowait()
 
         return await self.read1()
 
@@ -221,8 +207,10 @@ class ManifestPathIO:
         return data
 
     def read_nowait(self, n: int = -1, /) -> bytes:
-        content = bytes(self._buffer[:n]) if n != -1 else bytes(self._buffer)
-        self._buffer = self._buffer[n:]
+        if n == -1:
+            n = len(self._buffer)
+        content = bytes(self._buffer[:n])
+        del self._buffer[:n]
         return content
 
 

@@ -14,9 +14,9 @@ __all__ = ("Media",)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from typing import Self
 
     from _typeshed import StrOrBytesPath
-    from typing_extensions import Self
 
 
 @runtime_checkable

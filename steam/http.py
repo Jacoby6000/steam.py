@@ -176,7 +176,7 @@ class HTTPClient:
 
     def connect_to_cm(self, cm: str) -> Coro[aiohttp.ClientWebSocketResponse]:
         headers = {"User-Agent": self.user_agent}
-        return self._session.ws_connect(  # type: ignore  # aiohttp types issue, fixed upstream
+        return self._session.ws_connect(
             f"wss://{cm}/cmsocket/", headers=headers, proxy=self.proxy, proxy_auth=self.proxy_auth
         )
 

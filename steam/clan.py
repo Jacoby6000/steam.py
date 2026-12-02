@@ -5,12 +5,11 @@ from __future__ import annotations
 import asyncio
 import itertools
 import re
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime, timezone
 from ipaddress import IPv4Address
-from typing import TYPE_CHECKING, Literal, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Literal, Self, TypeVar, cast, overload
 
 from bs4 import BeautifulSoup, Tag
-from typing_extensions import Self
 from yarl import URL
 
 from . import utils
@@ -273,7 +272,7 @@ class PartialClan(ID[Literal[Type.Clan]], Commentable):
                 if event.name != name or event.content != content:
                     continue
                 self._state.dispatch("event_create", event)
-                return cast(Event[CreateableEvents, Self], event)
+                return cast("Event[CreateableEvents, Self]", event)
         raise ValueError
 
     async def create_announcement(
@@ -378,7 +377,7 @@ class Clan(ChatGroup[ClanMember, ClanChannel, Literal[Type.Clan]], PartialClan):
             assert soup.title is not None
             _, _, self.name = soup.title.text.rpartition(" :: ")
             icon_url = soup.find("link", rel="image_src")
-            url = URL(cast(str, icon_url["href"])) if isinstance(icon_url, Tag) else None
+            url = URL(cast("str", icon_url["href"])) if isinstance(icon_url, Tag) else None
             if url:
                 self._avatar_sha = bytes.fromhex(url.path.removesuffix("/").removesuffix("_full.jpg"))
 
@@ -386,7 +385,7 @@ class Clan(ChatGroup[ClanMember, ClanChannel, Literal[Type.Clan]], PartialClan):
         headline_h1 = headline.h1 if isinstance(headline, Tag) else None
         self.headline = headline_h1.text if headline_h1 else None
         content = soup.find("meta", property="og:description")
-        self.summary = parse_bb_code(cast(str, content["content"])) if isinstance(content, Tag) else None
+        self.summary = parse_bb_code(cast("str", content["content"])) if isinstance(content, Tag) else None
 
         if self._is_app_clan:
             for entry in soup.find_all("div", class_="actionItem"):
@@ -613,7 +612,7 @@ class Clan(ChatGroup[ClanMember, ClanChannel, Literal[Type.Clan]], PartialClan):
         :class:`~steam.Event`
         """
 
-        after = after or self.created_at or datetime(2007, 7, 1, tzinfo=timezone.utc)
+        after = after or self.created_at or datetime(2007, 7, 1, tzinfo=UTC)
         # uh-oh I really hope you have a created_at cause I have no way of telling if this request is done
         # date from https://www.ign.com/articles/2007/08/06/steam-community-beta-opens (public release of steamcommunity)
         before = before or DateTime.now()

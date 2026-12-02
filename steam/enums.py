@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Mapping
 from enum import Enum as _Enum, EnumMeta as _EnumMeta
 from functools import reduce
 from types import MappingProxyType
@@ -11,7 +10,8 @@ from typing import TYPE_CHECKING, Any, Final, Generic, Literal, SupportsInt, Typ
 from ._const import DOCS_BUILDING
 
 if TYPE_CHECKING:
-    from typing_extensions import Never, Self
+    from collections.abc import Callable, Generator, Mapping
+    from typing import Never, Self
 
 __all__ = (
     "Enum",
@@ -767,10 +767,10 @@ class Language(IntEnum):
 
 
 _REVERSE_API_LANGUAGE_MAP: Final = cast(
-    Mapping[str, Language], {value: key for key, value in Language.API_LANGUAGE_MAP.items()}
+    "Mapping[str, Language]", {value: key for key, value in Language.API_LANGUAGE_MAP.items()}
 )
 _REVERSE_WEB_API_MAP: Final = cast(
-    Mapping[str, Language], {value: key for key, value in Language.WEB_API_MAP.items()}
+    "Mapping[str, Language]", {value: key for key, value in Language.WEB_API_MAP.items()}
 )
 
 
@@ -1513,7 +1513,7 @@ class DepotFileFlag(Flags):
     """A symlink file."""
 
 
-TYPE_TRANSFORM_MAP: Final = cast(Mapping[str, str], {
+TYPE_TRANSFORM_MAP: Final = cast("Mapping[str, str]", {
     "Dlc": "DLC",
 })
 

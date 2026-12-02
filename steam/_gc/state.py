@@ -19,8 +19,7 @@ from ..types.id import AppID, AssetID, ContextID
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-    from typing_extensions import Self
+    from typing import Self
 
     from ..gateway import GCMsgs
     from ..protobufs.client_server_2 import CMsgGcClientFromGC
@@ -98,7 +97,7 @@ class GCState(ConnectionState, Generic[Inv]):
     @property
     def backpack(self) -> Inv | None:
         try:
-            return cast(Inv, self.backpacks[APP.get().id])
+            return cast("Inv", self.backpacks[APP.get().id])
         except KeyError:
             return None
 

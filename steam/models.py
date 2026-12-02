@@ -18,10 +18,9 @@ from .media import Media
 from .types.id import AppID, ClassID
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator, AsyncIterator, Callable
 
     from _typeshed import StrOrBytesPath
-    from aiohttp.streams import AsyncStreamIterator, ChunkTupleAsyncStreamIterator
     from yarl import URL as _URL
 
     from .app import PartialApp
@@ -150,13 +149,13 @@ class Ban:
 
 
 class StreamReaderProto(Protocol):
-    def __aiter__(self) -> AsyncStreamIterator[bytes]: ...
+    def __aiter__(self) -> AsyncIterator[bytes]: ...
 
-    def iter_chunked(self, n: int) -> AsyncStreamIterator[bytes]: ...
+    def iter_chunked(self, n: int) -> AsyncIterator[bytes]: ...
 
-    def iter_any(self) -> AsyncStreamIterator[bytes]: ...
+    def iter_any(self) -> AsyncIterator[bytes]: ...
 
-    def iter_chunks(self) -> ChunkTupleAsyncStreamIterator: ...
+    def iter_chunks(self) -> AsyncIterator[tuple[bytes, bool]]: ...
 
     async def readline(self) -> bytes: ...
 

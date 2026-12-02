@@ -90,7 +90,7 @@ class HTTPException(SteamException):
 
         super().__init__(
             (
-                f"{response.status} {response.reason}"  # type: ignore  # another aiohttp types bug fixed upstream
+                f"{response.status} {response.reason}"
                 f"(error code: {self.code}){f': {self.message}' if self.message else ''}"
             )
         )
