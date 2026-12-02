@@ -8,12 +8,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, cast, overload
 
 from ..client import Client as Client_
 from ..user import ClientUser as ClientUser_
-from .state import GCState
+from .state import GCState  # noqa: TC001 - used by runtime annotation inspection
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-    from typing_extensions import Self
+    from typing import Self
 
     from ..app import App
     from ..enums import Language
@@ -50,7 +49,7 @@ class Client(Client_):
         bases = [base for base in cls.__mro__ if issubclass(base, Client) and base is not Client]
         previous_state = None
         cls._GC_BASES = cast(  # type: ignore
-            tuple[type[GCState[Any]], ...],
+            "tuple[type[GCState[Any]], ...]",
             tuple(
                 dict.fromkeys(
                     previous_state := get_annotations(base, eval_str=True).get("_state", previous_state)

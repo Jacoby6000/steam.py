@@ -23,6 +23,7 @@ from typing import (
     Generic,
     Literal,
     Protocol,
+    Self,
     TypeAlias,
     Union,
     cast,
@@ -32,7 +33,7 @@ from typing import (
 )
 
 import typing_extensions
-from typing_extensions import ParamSpec, Self, TypedDict, TypeVar, Unpack
+from typing_extensions import ParamSpec, TypedDict, TypeVar, Unpack
 
 from ...channel import UserChannel
 from ...chat import Chat
@@ -772,7 +773,7 @@ class GroupMixin(Generic[CogT]):
             attrs.setdefault("parent", self)
             result = group(name=name, cls=cls or Group, **attrs)(callback)
             self.add_command(result)
-            return cast(G, result)  # casting shouldn't really be necessary
+            return cast("G", result)  # casting shouldn't really be necessary
 
         return decorator(callback) if callback is not None else decorator
 

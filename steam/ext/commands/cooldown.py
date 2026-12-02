@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING, cast
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Self, cast
 
 from ...chat import PartialMember
 from ...enums import IntEnum
@@ -23,7 +21,7 @@ __all__ = (
 
 class BucketTypeType:
     def __new__(cls, *values: int | None) -> Self:
-        return cast(Self, values)
+        return cast("Self", values)
 
 
 class BucketType(IntEnum):

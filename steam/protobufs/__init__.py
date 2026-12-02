@@ -6,7 +6,6 @@ The protobufs for the Steam API.
 Licensed under The MIT License (MIT) - Copyright (c) 2020-present James H-B. See LICENSE
 """
 
-from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final, TypeAlias, cast
 
 import betterproto
@@ -14,13 +13,15 @@ import betterproto
 PROTOBUFS: Final = cast("Mapping[EMsg, type[ProtobufMessage | Message]]", {})
 RequestType: TypeAlias = "type[UnifiedMessage]"
 ResponseType: TypeAlias = "type[UnifiedMessage]"
-UMS: Final = cast(Mapping[str, tuple[RequestType, ResponseType]], {})
+UMS: Final = cast("Mapping[str, tuple[RequestType, ResponseType]]", {})
 GC_PROTOBUFS: Final = cast("Mapping[AppID, Mapping[IntEnum, type[GCProtobufMessage | GCMessage]]]", {})
 
 from .emsg import *
 from .msg import *
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from ..enums import IntEnum
     from ..types.id import AppID
 

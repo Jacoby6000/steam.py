@@ -5,7 +5,6 @@ from __future__ import annotations
 import bisect
 import math
 from collections import Counter
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from operator import itemgetter
@@ -15,20 +14,19 @@ from ... import abc, user, utils
 from ..._const import timeout
 from ..._gc.client import ClientUser as ClientUser_
 from ...id import parse_id64
-from ...types.id import ID32
 from ...utils import DateTime
 from ..commands.converters import Converter, UserConverter
 from .enums import Rank, RankType
 from .protobufs import cstrike
 
 if TYPE_CHECKING:
-    from typing import Literal
-
-    from typing_extensions import Self
+    from collections.abc import Mapping
+    from typing import Literal, Self
 
     from ...app import CSGO, App
     from ...enums import Language
     from ...trade import Inventory, Item
+    from ...types.id import ID32
     from .backpack import Backpack
     from .state import GCState
 
@@ -87,7 +85,7 @@ class Match:
 
         self.rounds: list[Round] = []
         for round in match_info.roundstatsall:
-            player_ids = cast(list[ID32], round.reservation.account_ids)
+            player_ids = cast("list[ID32]", round.reservation.account_ids)
             team_size = len(player_ids) // len(round.team_scores)
             previous_scores = [0] * len(round.team_scores)
             teams: list[Team] = []
@@ -201,7 +199,7 @@ class MatchPlayer(PartialUser, user.WrapsUser):  # type: ignore
     mvp: bool
 
 
-LEVEL_MAP: Final = cast(Mapping[int, str], {
+LEVEL_MAP: Final = cast("Mapping[int, str]", {
     0: "Not Recruited",
     1: "Recruit",  # 1-3
     4: "Private",  # 4-7 etc.

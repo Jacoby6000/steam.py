@@ -157,7 +157,7 @@ Enumerations
     :undoc-members:
 
 .. autoclass:: PurchaseResult()
-    :member:
+    :members:
     :undoc-members:
 
 .. autoclass:: Universe()

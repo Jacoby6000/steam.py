@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import abc
 import asyncio
-import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Generic, Literal, Protocol, TypedDict, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Generic, Literal, Protocol, Required, Self, TypedDict, cast, runtime_checkable
 
 from bs4 import BeautifulSoup
-from typing_extensions import Required, Self, TypeVar
+from typing_extensions import TypeVar
 from yarl import URL as URL_
 
 from . import utils
@@ -346,12 +345,7 @@ class PartialUser(ID[Literal[Type.Individual]], Commentable):
                 any(item.owner != self for item in trade.receiving)
                 or any(item.owner != self._state.user for item in trade.sending)
             ):
-                if sys.version_info >= (3, 11):
-                    e.add_note("You've probably sent an item isn't either in your inventory or the user's inventory")
-                else:
-                    raise ValueError(
-                        "You've probably sent an item isn't either in your inventory or the user's inventory"
-                    ) from e
+                e.add_note("You've probably sent an item isn't either in your inventory or the user's inventory")
             raise e
         trade._has_been_sent = True
         needs_confirmation = resp.get("needs_mobile_confirmation", False)
@@ -1012,9 +1006,9 @@ GroupT = TypeVar("GroupT", bound="Group | None", default="Group | None", covaria
 @dataclass(slots=True)
 class Channel(Messageable[MessageT], Generic[MessageT, ClanT, GroupT]):
     _state: ConnectionState
-    clan: ClanT = cast(ClanT, None)
+    clan: ClanT = cast("ClanT", None)
     """The clan this channel belongs to."""
-    group: GroupT = cast(GroupT, None)
+    group: GroupT = cast("GroupT", None)
     """The group this channel belongs to."""
 
 

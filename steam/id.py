@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import abc
 import re
-from collections.abc import Callable
 from contextlib import nullcontext
 from types import GenericAlias
 from typing import TYPE_CHECKING, Final, Generic, Literal, cast
@@ -18,6 +17,8 @@ from .errors import InvalidID
 from .types.id import ID32, ID64, Intable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from aiohttp import ClientSession
 
     from .types.http import StrOrURL
@@ -167,7 +168,7 @@ async def id64_from_url(url: StrOrURL, /, session: aiohttp.ClientSession | None 
     return id.id64 if id is not None else None
 
 
-_ID64_TO_ID32: Final = cast(Callable[[int], ID32], 0xFFFFFFFF.__and__)
+_ID64_TO_ID32: Final = cast("Callable[[int], ID32]", 0xFFFFFFFF.__and__)
 
 
 TypeT = TypeVar("TypeT", bound=Type, default=Type, covariant=True)
@@ -281,7 +282,7 @@ class ID(Generic[TypeT], metaclass=abc.ABCMeta):
     @property
     def type(self) -> TypeT:
         """The Steam type of the ID."""
-        return cast(TypeT, Type.try_value((self.id64 >> 52) & 0xF))
+        return cast("TypeT", Type.try_value((self.id64 >> 52) & 0xF))
 
     @property
     def instance(self) -> Instance:

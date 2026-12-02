@@ -60,9 +60,10 @@ from .utils import DateTime, TradeURLInfo
 if TYPE_CHECKING:
     import datetime
     from ssl import SSLContext
+    from typing import Self
 
     import aiohttp
-    from typing_extensions import Self, Unpack
+    from typing_extensions import Unpack
 
     import steam
     from steam.ext import commands
@@ -89,6 +90,8 @@ if TYPE_CHECKING:
 __all__ = ("Client",)
 
 log = logging.getLogger(__name__)
+
+_CLOSE_TIMEOUT = 5
 
 CoroFunc: TypeAlias = Callable[..., Coroutine[Any, Any, Any]]
 F = TypeVar("F", bound=CoroFunc)
@@ -434,11 +437,16 @@ class Client:
                 await self._state.handle_close()
 
         async def deactivate_tickets_and_clear_presence() -> None:
-            with suppress(ConnectionClosed):
-                tickets = tuple(self._state._active_auth_tickets.values())
-                if tickets:
-                    await self._state.deactivate_auth_session_tickets(*tickets)
-                await self.change_presence(apps=[])
+            try:
+                async with timeout(_CLOSE_TIMEOUT):
+                    tickets = tuple(self._state._active_auth_tickets.values())
+                    if tickets:
+                        await self._state.deactivate_auth_session_tickets(*tickets)
+                    await self.change_presence(apps=[])
+            except ConnectionClosed:
+                pass
+            except TimeoutError:
+                log.warning("Timed out while deactivating session tickets. Some session tickets may still be active.")
 
         async with AsyncExitStack() as cleanup:
             cleanup.callback(self._ready.clear)
@@ -483,7 +491,7 @@ class Client:
                 try:
                     async with timeout(60):
                         self.ws = cast(
-                            SteamWebSocket,
+                            "SteamWebSocket",
                             await login_func(
                                 self,
                                 *args,
@@ -1126,7 +1134,7 @@ class Client:
         language
             The language to fetch the published files in. If ``None``, the current language is used.
         """
-        return await self._state.fetch_published_files(cast(tuple[PublishedFileID, ...], ids), revision, language)
+        return await self._state.fetch_published_files(cast("tuple[PublishedFileID, ...]", ids), revision, language)
 
     async def create_post(self, content: str, /, app: App | None = None) -> Post[ClientUser]:
         """Create a post.

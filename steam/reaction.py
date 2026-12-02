@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol, cast, overload
@@ -15,6 +14,7 @@ from .protobufs.chat import EChatRoomMessageReactionType
 from .utils import DateTime
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Mapping
     from datetime import datetime
 
     from aiohttp import StreamReader
@@ -56,7 +56,7 @@ class _Reaction:
 
 BASE_REACTION_URL: Final = "https://store.cloudflare.steamstatic.com/public/images/loyalty/reactions/{type}/{id}.png"
 BASE_ECONOMY_URL: Final = URL("https://community.akamai.steamstatic.com/economy")
-AWARD_ID_TO_NAME: Final = cast(Mapping[int, str], {
+AWARD_ID_TO_NAME: Final = cast("Mapping[int, str]", {
     1: "Deep Thoughts",
     2: "Heartwarming",
     3: "Hilarious",

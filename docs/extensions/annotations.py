@@ -10,28 +10,16 @@ import io
 import re
 from collections import ChainMap
 from collections.abc import Callable, Generator
-from importlib import reload
-from pathlib import Path
+from functools import singledispatchmethod
+from types import GenericAlias
 from typing import TYPE_CHECKING, Any, Literal, Union
 
-import mypy  # Remove compiled mypy files  # https://github.com/mypyc/mypyc/issues/754
-
-for file in Path(mypy.__file__).parent.rglob("*.so"):
-    file.unlink()
-
-
-reload(mypy)
 from mypy import nodes, types
 from mypy.build import BuildSource, build
 from mypy.options import Options
-from mypy.type_visitor import TypeVisitor
 from sphinx.util.inspect import isenumclass
 
-from docs.extensions import ROOT
-
 if TYPE_CHECKING:
-    from types import GenericAlias
-
     from sphinx.application import Sphinx
 
 
@@ -41,6 +29,8 @@ class NullIO(io.IOBase):
 
 options = Options()
 options.export_types = True
+options.incremental = False
+options.preserve_asts = True
 cache: dict[str, ChainMap[nodes.Expression, types.Type]] = {}
 
 stdout = stderr = NullIO()
@@ -48,11 +38,10 @@ MISSING = object()
 LiteralGenericAlias = type(Literal[0])
 
 
-class TypeEvalVisitor(TypeVisitor[Any]):
-    # fmt: off
-    visit_uninhabited_type = visit_erased_type = visit_deleted_type = visit_typeddict_type = \
-    visit_partial_type = visit_type_guard_type = visit_unbound_type = lambda *args, **kwargs: MISSING
-    # fmt: on
+class TypeEvalVisitor:
+    @singledispatchmethod
+    def visit(self, type: types.Type) -> Any:
+        return MISSING
 
     def visit_simple_type(self, type: type, types: list[types.Type]) -> GenericAlias:
         return type[self.collect_types(types)]
@@ -60,31 +49,44 @@ class TypeEvalVisitor(TypeVisitor[Any]):
     def collect_types(self, types: list[types.Type]) -> tuple[Any, ...]:
         args = []
         for type in types:
-            accepted = type.accept(self)
+            accepted = self.visit(type)
             if accepted is not MISSING:
                 args.append(accepted)
 
         return tuple(args)
 
     def get(self, name: str) -> Any:
-        module, _, name = name.rpartition(".")
-        try:
-            return getattr(importlib.import_module(module), name)
-        except AttributeError:
-            return MISSING
+        parts = name.split(".")
+        for end in range(len(parts) - 1, 0, -1):
+            module = ".".join(parts[:end])
+            try:
+                value = importlib.import_module(module)
+            except ModuleNotFoundError as exc:
+                if exc.name != module and not module.startswith(f"{exc.name}."):
+                    raise
+                continue
+            for part in parts[end:]:
+                value = getattr(value, part, MISSING)
+            return value
+        return MISSING
 
+    @visit.register
     def visit_none_type(self, type: types.NoneType) -> None:
         return None
 
+    @visit.register
     def visit_any(self, t: types.AnyType) -> Any:
         return Any
 
+    @visit.register
     def visit_overloaded(self, t: types.Overloaded) -> GenericAlias:
         return Union[self.collect_types(t.items)]  # noqa: UP007
 
+    @visit.register
     def visit_callable_type(self, t: types.CallableType) -> GenericAlias:
         return Callable[list(self.collect_types(t.arg_types)), self.collect_types([t.ret_type])[0]]
 
+    @visit.register
     def visit_literal_type(self, t: types.LiteralType) -> GenericAlias:
         value = t.value_repr()
         try:
@@ -92,9 +94,11 @@ class TypeEvalVisitor(TypeVisitor[Any]):
         except NameError:  # enum
             return Literal[self.get(value)]
 
+    @visit.register
     def visit_type_var(self, t: types.TypeVarType) -> Any:
         return self.get(t.fullname)
 
+    @visit.register
     def visit_instance(self, t: types.Instance) -> Any:
         instance = self.get(t.type.fullname)
         args = self.collect_types(t.args)
@@ -105,12 +109,15 @@ class TypeEvalVisitor(TypeVisitor[Any]):
                 pass
         return instance
 
+    @visit.register
     def visit_tuple_type(self, t: types.TupleType) -> GenericAlias:
         return self.visit_simple_type(tuple, t.items)
 
+    @visit.register
     def visit_type_type(self, t: types.TypeType) -> GenericAlias:
         return self.visit_simple_type(type, [t.item])
 
+    @visit.register
     def visit_union_type(self, t: types.UnionType) -> Any:
         if len(t.items) == 1:
             return t.items[0]
@@ -118,8 +125,9 @@ class TypeEvalVisitor(TypeVisitor[Any]):
             return Literal[tuple(t.__args__[0] for t in self.collect_types(t.items))]
         return Union[self.collect_types(t.items)]  # noqa: UP007
 
+    @visit.register
     def visit_type_alias_type(self, t: types.TypeAliasType) -> Any:
-        return t.expand_all_if_possible().accept(self) if not t.is_recursive else self.get(t.alias.fullname)
+        return self.visit(types.get_proper_type(t)) if not t.is_recursive else self.get(t.alias.fullname)
 
 
 @contextlib.contextmanager
@@ -136,21 +144,13 @@ def load_module(module: str) -> Generator[ChainMap[nodes.Expression, types.Type]
 
     mod = importlib.import_module(module)
 
-    path = ROOT / f"{module.replace('.', '/')}.py"
-    original = path.read_text()
+    result = build([BuildSource(mod.__file__, mod.__name__)], options, stdout=stdout, stderr=stderr)
+    types = result.types
 
-    path.write_text(f"{original}\n\n_: int = '1'")  # needed to make sure .types works, TODO make an issue about this?
+    for file in result.files.values():
+        cache[file.fullname] = ChainMap({func.node: func.type for func in file.names.values()}, types)
 
-    try:
-        result = build([BuildSource(mod.__file__, mod.__name__)], options, stdout=stdout, stderr=stderr)
-        types = result.types
-
-        for file in result.files.values():
-            cache[file.fullname] = ChainMap({func.node: func.type for func in file.names.values()}, types)
-
-        yield cache[module]
-    finally:
-        path.write_text(original)
+    yield cache[module]
 
 
 def get_annotations(object: object, what: str, name: str) -> Generator[tuple[str, Any], None, None]:
@@ -164,13 +164,13 @@ def get_annotations(object: object, what: str, name: str) -> Generator[tuple[str
                     and f"{object.__module__}.{object.__name__}" == (expr.node.fullname or "").rpartition(".")[0]
                     and expr.node.type
                 ):
-                    yield expr.name, expr.node.type.accept(TypeEvalVisitor())
+                    yield expr.name, TypeEvalVisitor().visit(expr.node.type)
         elif callable(object):
             is_coroutine = inspect.iscoroutinefunction(object)
             if what == "method":
                 fullname = f"{object.__module__}.{re.findall(r'([A-Z].*)', name)[0]}"
 
-            for node, type_ in type_map.items():
+            for node, type_ in type_map.maps[0].items():
                 if what == "method":
                     if not isinstance(node, nodes.TypeInfo) or fullname.rpartition(".")[0] != node.fullname:
                         continue
@@ -201,7 +201,7 @@ def get_annotations(object: object, what: str, name: str) -> Generator[tuple[str
                     return_type = type_.ret_type.args[-1] if is_coroutine else type_.ret_type
                     names = type_.arg_names
                     arg_types = type_.arg_types
-                yield from zip([*names, "return"], [t.accept(TypeEvalVisitor()) for t in ([*arg_types, return_type])])
+                yield from zip([*names, "return"], [TypeEvalVisitor().visit(t) for t in ([*arg_types, return_type])])
                 break
 
 

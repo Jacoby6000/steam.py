@@ -3,12 +3,7 @@ from __future__ import annotations
 import pathlib
 import re
 import subprocess
-
-try:
-    import tomllib
-except ImportError:
-    import tomli as tomllib
-
+import tomllib
 
 ROOT = pathlib.Path()
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())
